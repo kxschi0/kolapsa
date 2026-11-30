@@ -10,6 +10,10 @@ extends VBoxContainer
 const EXPORT_DIR := "res://exports"
 # Settings that show a toast when you hit (or type past) their min or max.
 const LIMIT_TOAST_PROPS := ["gridsize", "horizontal_streets", "vertical_streets", "road_width", "tile_size", "levels"]
+# Settings that decide if generation can freeze the editor. Changing one can show a warning toast.
+const SPEED_TOAST_PROPS := ["gridsize", "levels", "animate"]
+# Settings whose too-small typed number must reach the validator, so it can say what is wrong.
+const VALIDATED_PROPS := ["blocks"]
 
 var generator: CityGenerator
 var _add_kind: String = ""
@@ -364,6 +368,8 @@ func _make_spin(prop: String, min_v: float, max_v: float, step: float) -> SpinBo
 	if prop in LIMIT_TOAST_PROPS:
 		s.allow_greater = true # so a too-big typed number reaches _on_setting_changed
 		s.allow_lesser = true
+	if prop in VALIDATED_PROPS:
+		s.allow_lesser = true # so 0 or a negative number reaches _on_setting_changed and the validator
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.value_changed.connect(_on_setting_changed.bind(prop))
 	_inputs[prop] = s
@@ -605,6 +611,7 @@ func _on_setting_changed(value: float, prop: String) -> void:
 		_param_errors.text = "Not changed:\n" + "\n".join(errors)
 		EditorToast.push(errors[0], EditorToast.Level.WARNING)
 	_update_value_labels()
+	_toast_if_slow(prop)
 	if prop == "seed_value":
 		# Typing a seed unticks "New random seed every time" inside the generator. Show it.
 		(_checks["randomize_seed"] as CheckBox).set_pressed_no_signal(generator.randomize_seed)
@@ -619,10 +626,19 @@ func _toast_limit(prop: String, value: float) -> void:
 	else:
 		EditorToast.limit_reached(label, false, box.min_value)
 
+# One warning toast when a change puts the settings where generation can freeze the editor.
+func _toast_if_slow(prop: String) -> void:
+	if prop not in SPEED_TOAST_PROPS:
+		return
+	var warnings := generator.speed_errors()
+	if not warnings.is_empty():
+		EditorToast.push(warnings[0], EditorToast.Level.WARNING)
+
 func _on_bool_changed(pressed: bool, prop: String) -> void:
 	if _has_generator():
 		generator.set(prop, pressed)
 		_mark_dirty()
+		_toast_if_slow(prop)
 		_update_ui()
 
 func _on_option_changed(index: int, prop: String) -> void:
@@ -729,6 +745,7 @@ func _update_ui() -> void:
 
 	var busy := generator.running
 	var blockers := generator.number_errors()
+	blockers.append_array(generator.speed_errors())
 	blockers.append_array(generator.tileset_errors())
 	var can_generate := not busy and blockers.is_empty()
 	var why := "Wait until the city is finished." if busy else "\n".join(blockers)

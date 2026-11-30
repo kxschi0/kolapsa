@@ -223,6 +223,7 @@ func _run() -> void:
 
 func _generate() -> void:
 	var errors := ParamValidator.validate(gridsize, levels, blocks, horizontal_streets, vertical_streets, build_buildings, roof_scene, ground_buildings, middle_buildings, tile_size, density, road_width)
+	errors.append_array(speed_errors())
 	if not errors.is_empty():
 		_say("Can't generate:\n" + "\n".join(errors), 2)
 		return
@@ -425,6 +426,9 @@ func number_errors() -> PackedStringArray:
 
 func tileset_errors() -> PackedStringArray:
 	return ParamValidator.validate_tileset(build_buildings, roof_scene, ground_buildings, middle_buildings)
+
+func speed_errors() -> PackedStringArray:
+	return ParamValidator.validate_speed(gridsize, levels, build_buildings, animate)
 
 # Re-checks the last generated city (UC-05). Also runs after every generation.
 func validate_current(announce: bool = true) -> PackedStringArray:

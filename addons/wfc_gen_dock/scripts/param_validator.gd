@@ -11,6 +11,10 @@ const MAX_LEVELS := 6
 const MAX_STREETS := 6
 const MIN_ROAD_WIDTH := 1
 const MAX_ROAD_WIDTH := 3
+# Found by hand testing: with "Watch the city grow" off, grid 32 with 6 max floors froze the editor
+# until it was restarted. With the animation on, the same settings work.
+const UNSAFE_GRIDSIZE := 32
+const UNSAFE_LEVELS := 6
 
 # Numbers only (used by the panel on every edit).
 static func validate_numbers(gridsize: int, levels: int, blocks: int, horizontal_streets: int, vertical_streets: int, build_buildings: bool, tile_size: float, density: float, road_width: int = 1) -> PackedStringArray:
@@ -18,7 +22,9 @@ static func validate_numbers(gridsize: int, levels: int, blocks: int, horizontal
 
 	if gridsize < MIN_GRIDSIZE or gridsize > MAX_GRIDSIZE:
 		errors.append("Grid size must be between %d and %d (it is %d)." % [MIN_GRIDSIZE, MAX_GRIDSIZE, gridsize])
-	if blocks < 1:
+	if blocks < 0:
+		errors.append("Block size can't be a negative number (it is %d)." % blocks)
+	elif blocks < 1:
 		errors.append("Block size must be at least 1 (it is %d)." % blocks)
 	if horizontal_streets < 0 or vertical_streets < 0:
 		errors.append("Street counts can't be negative.")
@@ -57,6 +63,13 @@ static func validate_tileset(build_buildings: bool, roof_scene: PackedScene, gro
 		errors.append("Add at least one Middle asset.")
 	if roof_scene == null:
 		errors.append("Set a Roof asset.")
+	return errors
+
+# Settings that can freeze the editor (used by the panel and right before generating).
+static func validate_speed(gridsize: int, levels: int, build_buildings: bool, animate: bool) -> PackedStringArray:
+	var errors := PackedStringArray()
+	if build_buildings and not animate and gridsize >= UNSAFE_GRIDSIZE and levels >= UNSAFE_LEVELS:
+		errors.append("Grid size %d with %d max floors can freeze the editor. Turn on \"Watch the city grow\", or lower the grid size or max floors." % [gridsize, levels])
 	return errors
 
 # Both together (used right before generating).
